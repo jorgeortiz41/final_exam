@@ -46,7 +46,10 @@ class AttentionBlock(nn.Module):
 
         # Step 3 — Causal mask: prevent attending to future positions
         seq_len = x.size(1)
-        mask    = torch.triu(torch.ones(seq_len, seq_len), diagonal=1).bool()
+        mask    = torch.triu(
+            torch.ones(seq_len, seq_len, device=x.device, dtype=torch.bool),
+            diagonal=1
+        )
         scores  = scores.masked_fill(mask, float('-inf'))
 
         # Step 4 — Softmax over last dimension
