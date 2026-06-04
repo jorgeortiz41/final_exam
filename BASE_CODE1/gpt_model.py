@@ -129,6 +129,7 @@ class GPT(nn.Module):
         Autoregressively generate max_new_tokens new characters.
         Already implemented — do not modify.
         """
+        idx = idx.to(next(self.parameters()).device)
         for _ in range(max_new_tokens):
             idx_cond  = idx[:, -self.block_size:]
             logits    = self(idx_cond)

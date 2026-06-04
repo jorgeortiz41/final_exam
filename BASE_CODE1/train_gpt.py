@@ -33,15 +33,24 @@ from gpt_model import GPT
 
 CORPUS_FILE   = 'input.txt'   # path to your text corpus (Task 2 corpus choice)
 
-BLOCK_SIZE    = 64            # context window in characters
-LAYER_SIZE    = 64            # embedding dimension
-N_LAYERS      = 2             # number of Transformer blocks
+BLOCK_SIZE    = 256            # context window in characters
+LAYER_SIZE    = 256            # embedding dimension
+N_LAYERS      = 4             # number of Transformer blocks
 LEARNING_RATE = 3e-4          # Adam learning rate
-MAX_ITERS     = 3000          # total training steps
-BATCH_SIZE    = 32            # sequences per training batch
+MAX_ITERS     = 10000          # total training steps
+BATCH_SIZE    = 128            # sequences per training batch
 EVAL_INTERVAL = 300           # print loss every N steps
 EVAL_ITERS    = 50            # steps averaged when estimating loss
 GENERATE_LEN  = 500           # characters to generate after training
+
+if torch.cuda.is_available():
+    device = torch.device("cuda")
+elif torch.backends.mps.is_available():  # Apple Silicon (M1/M2/M3)
+    device = torch.device("mps")
+else:
+    device = torch.device("cpu")
+
+print("Using device:", device)
 
 # =============================================================================
 #  Reproducibility
@@ -95,7 +104,7 @@ def get_batch(split: str):
     ix = torch.randint(len(d) - BLOCK_SIZE, (BATCH_SIZE,))
     x  = torch.stack([d[i     : i + BLOCK_SIZE    ] for i in ix])
     y  = torch.stack([d[i + 1 : i + BLOCK_SIZE + 1] for i in ix])
-    return x, y
+    return x.to(device), y.to(device)
 
 # =============================================================================
 #  Loss estimation
@@ -130,7 +139,7 @@ model = GPT(
     block_size = BLOCK_SIZE,
     layer_size = LAYER_SIZE,
     n_layers   = N_LAYERS,
-)
+).to(device)
 
 n_params = sum(p.numel() for p in model.parameters())
 print(f"\nModel parameters : {n_params:,}")
@@ -145,6 +154,9 @@ optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
 # =============================================================================
 #  Training loop
 # =============================================================================
+import time
+
+start_time = time.time()
 
 print(f"{'Step':>6}  {'Train Loss':>12}  {'Val Loss':>10}")
 print("-" * 36)
@@ -170,6 +182,10 @@ for step in range(MAX_ITERS):
     loss.backward()
     optimizer.step()
 
+elapsed = time.time() - start_time
+
+print(f"\nTraining took {elapsed:.2f} seconds")
+print(f"Average: {MAX_ITERS / elapsed:.2f} steps/sec")
 # =============================================================================
 #  Generate a text sample
 # =============================================================================
@@ -180,7 +196,7 @@ print("=" * 60)
 
 model.eval()
 seed_char  = text[0]
-context    = torch.tensor([[stoi[seed_char]]], dtype=torch.long)
+context    = torch.tensor([[stoi[seed_char]]], dtype=torch.long, device=device)
 generated  = model.generate(context, max_new_tokens=GENERATE_LEN)
 print(decode(generated[0].tolist()))
 print("=" * 60)
